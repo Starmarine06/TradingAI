@@ -1,0 +1,62 @@
+BACKTEST SUMMARY - INDIAN STOCK TRADING AI
+====================================================
+
+Date: 2026-06-17
+Backtest Period: Last 60 trading days (approx 3 months)
+Stocks Tested: 27 Indian stocks (NSE) - focus on lower-priced & liquid names
+Initial Capital per Trade: Equal weight (notional)
+Signal Generation Logic:
+  - Buy on dips (-4% to -1% daily change)
+  - Buy on breakout (>2% change with >1.5x average volume)
+  - Sell for profit taking (>5% daily change)
+  - Sell/stop loss (<-6% daily change)
+  - Volume filter: >50k shares
+  - RSI not used in this version
+
+RESULTS
+-------
+Total Trading Signals Generated: 537
+Correct Predictions (direction of next day's move): 252
+Overall Directional Accuracy: 46.93%
+
+Per-Stock Accuracy (Top Performers):
+  IDEA.NS           70.00% (14/20 signals)
+  MARUTI.NS         66.67% (10/15 signals)
+  IDFCFIRSTB.NS     64.29% ( 9/14 signals)
+  ADANIPOWER.NS     61.54% (16/26 signals)
+  YESBANK.NS        57.14% ( 8/14 signals)
+  MAHABANK.NS       57.14% (12/21 signals)
+
+Observations:
+1. The strategy shows a slight edge on certain stocks (IDEA, MARUTI, IDFC, ADANIPOWER) but overall accuracy is just below 50%.
+2. Most signals were BUY (the algorithm generated very few SELL signals in this period), which biases the accuracy toward predicting upward moves.
+3. Market conditions during the backtest period may have influenced results (need to examine bull/bear phases).
+4. The simplicity of the strategy (price change + volume only) limits predictive power.
+
+RECOMMENDATIONS FOR IMPROVEMENT
+-------------------------------
+1. Add more technical indicators: RSI, MACD, moving averages, Bollinger Bands.
+2. Use machine learning (e.g., Random Forest, Gradient Boosting) to capture non‑linear patterns.
+3. Implement walk‑forward optimization to avoid over‑fitting.
+4. Include intraday data (e.g., hourly) for better timing.
+5. Add risk‑management: position sizing based on volatility, stop‑loss/target levels.
+6. Test on different market regimes (bull, bear, sideways) separately.
+7. Consider sector‑specific filters or fundamental screens (e.g., low debt, stable earnings).
+
+FILES GENERATED
+---------------
+- backtest.py          : The backtesting script used
+- backtest_results.csv : Detailed per‑day signals and outcomes
+- backtest_summary.txt : This summary
+
+NEXT STEPS
+----------
+If you would like to:
+1. Run a parameter sweep (e.g., optimize threshold values),
+2. Add machine‑learning models,
+3. Test a different time window or higher frequency data,
+4. Implement a paper‑trading simulation with live data,
+
+just let me know and I can set it up for you.
+
+Disclaimer: Backtest results are not indicative of future performance. Trading involves risk; always start with paper trading or small amounts.

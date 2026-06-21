@@ -1,0 +1,15 @@
+Indian Stock Trading Plan
+Generated: 2026-06-17 17:29:39
+Budget: 500 INR
+Total Investment: Rs.264.60
+Remaining: Rs.235.40
+--------------------------------------------------
+BUY RCOM.NS 105 shares @ Rs.0.95 = Rs.99.75
+  Reason: Price down -1.04% (oversold)
+
+BUY IDEA.NS 6 shares @ Rs.14.92 = Rs.89.52
+  Reason: Price down 2.54% (oversold)
+
+BUY YESBANK.NS 3 shares @ Rs.25.11 = Rs.75.33
+  Reason: Price down 5.06% (oversold)
+

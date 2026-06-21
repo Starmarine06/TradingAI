@@ -1,0 +1,139 @@
+"""
+projects/indian_trading_opt/tests/test_downloader_adversarial.py
+Author: Downloader Challenger
+Description: Adversarial and boundary case tests for Stock Data Downloader.
+"""
+import unittest
+from unittest.mock import patch
+import pandas as pd
+import numpy as np
+import requests
+from projects.indian_trading_opt.downloader import download_stock_data
+
+class TestDownloaderAdversarial(unittest.TestCase):
+
+    def setUp(self):
+        self.mock_dates = pd.date_range("2026-01-01", "2026-01-05")
+
+    @patch('yfinance.download')
+    def test_tier2_adversarial_offline_mode(self, mock_yf_download):
+        """Test behavior when the system is offline (ConnectionError)."""
+        mock_yf_download.side_effect = requests.exceptions.ConnectionError("Connection refused by host")
+        
+        with self.assertRaisesRegex(ValueError, "yfinance download failed"):
+            download_stock_data(["RELIANCE.NS"], "2026-01-01", "2026-01-05")
+
+    @patch('yfinance.download')
+    def test_tier2_adversarial_rate_limits(self, mock_yf_download):
+        """Test behavior under rate limits (HTTP 429 Error)."""
+        response = requests.Response()
+        response.status_code = 429
+        mock_yf_download.side_effect = requests.exceptions.HTTPError("429 Client Error: Too Many Requests", response=response)
+        
+        with self.assertRaisesRegex(ValueError, "yfinance download failed"):
+            download_stock_data(["RELIANCE.NS"], "2026-01-01", "2026-01-05")
+
+    @patch('yfinance.download')
+    def test_tier2_adversarial_extremely_large_date_range(self, mock_yf_download):
+        """Test behavior with an extremely large simulated date range (e.g. 20 years)."""
+        large_dates = pd.date_range("2000-01-01", "2019-12-31", freq='D')
+        df_large = pd.DataFrame(
+            {
+                'Open': np.random.rand(len(large_dates)) * 100,
+                'High': np.random.rand(len(large_dates)) * 100,
+                'Low': np.random.rand(len(large_dates)) * 100,
+                'Close': np.random.rand(len(large_dates)) * 100,
+                'Volume': np.random.rand(len(large_dates)) * 1000
+            },
+            index=large_dates
+        )
+        mock_yf_download.return_value = df_large
+
+        result = download_stock_data(["RELIANCE.NS"], "2000-01-01", "2019-12-31")
+        
+        self.assertIsInstance(result, pd.DataFrame)
+        self.assertEqual(result.shape, (len(large_dates), 7))
+        self.assertEqual(list(result.columns), ['Date', 'Ticker', 'Open', 'High', 'Low', 'Close', 'Volume'])
+        self.assertTrue((result['Ticker'] == 'RELIANCE.NS').all())
+
+    @patch('yfinance.download')
+    def test_tier2_adversarial_duplicate_tickers(self, mock_yf_download):
+        """Test behavior when duplicate tickers are passed in the list."""
+        columns = pd.MultiIndex.from_product(
+            [['Open', 'High', 'Low', 'Close', 'Volume'], ["RELIANCE.NS"]]
+        )
+        
+        df_single = pd.DataFrame(index=self.mock_dates, columns=columns)
+        for col in ['Open', 'High', 'Low', 'Close', 'Volume']:
+            df_single[(col, "RELIANCE.NS")] = [100.0, 101.0, 102.0, 103.0, 104.0]
+            
+        mock_yf_download.return_value = df_single
+
+        result = download_stock_data(["RELIANCE.NS", "RELIANCE.NS"], "2026-01-01", "2026-01-05")
+        
+        self.assertIsInstance(result, pd.DataFrame)
+        self.assertEqual(result.shape, (5, 7))
+        self.assertEqual(set(result['Ticker']), {"RELIANCE.NS"})
+
+    @patch('yfinance.download')
+    def test_tier2_adversarial_delisted_ticker_in_mixed_list(self, mock_yf_download):
+        """Test behavior when one ticker is delisted/has all NaN Close price in a multi-ticker download."""
+        columns = pd.MultiIndex.from_product(
+            [['Open', 'High', 'Low', 'Close', 'Volume'], ["RELIANCE.NS", "DELISTED.NS"]]
+        )
+        
+        df_mixed = pd.DataFrame(index=self.mock_dates, columns=columns)
+        for col in ['Open', 'High', 'Low', 'Close', 'Volume']:
+            df_mixed[(col, "RELIANCE.NS")] = [100.0, 101.0, 102.0, 103.0, 104.0]
+            df_mixed[(col, "DELISTED.NS")] = np.nan
+            
+        mock_yf_download.return_value = df_mixed
+
+        with self.assertRaisesRegex(ValueError, "No valid trading data found for ticker 'DELISTED.NS'"):
+            download_stock_data(["RELIANCE.NS", "DELISTED.NS"], "2026-01-01", "2026-01-05")
+
+    @patch('yfinance.download')
+    def test_tier2_adversarial_ticker_not_in_columns_returned(self, mock_yf_download):
+        """Test behavior when yfinance completely omits one of the tickers from columns."""
+        columns = pd.MultiIndex.from_product(
+            [['Open', 'High', 'Low', 'Close', 'Volume'], ["RELIANCE.NS"]]
+        )
+        
+        df_single = pd.DataFrame(index=self.mock_dates, columns=columns)
+        for col in ['Open', 'High', 'Low', 'Close', 'Volume']:
+            df_single[(col, "RELIANCE.NS")] = [100.0, 101.0, 102.0, 103.0, 104.0]
+            
+        mock_yf_download.return_value = df_single
+
+        with self.assertRaisesRegex(ValueError, "Ticker 'MISSING.NS' not found in downloaded data columns"):
+            download_stock_data(["RELIANCE.NS", "MISSING.NS"], "2026-01-01", "2026-01-05")
+
+    def test_tier2_adversarial_invalid_date_values(self):
+        """Test boundary check for invalid/impossible dates like February 30th."""
+        with self.assertRaisesRegex(ValueError, "Invalid date format"):
+            download_stock_data(["RELIANCE.NS"], "2026-02-30", "2026-03-01")
+
+    def test_tier2_adversarial_out_of_order_dates(self):
+        """Test boundary check where start date is after end date."""
+        with self.assertRaisesRegex(ValueError, "cannot be after end_date"):
+            download_stock_data(["RELIANCE.NS"], "2026-01-05", "2026-01-01")
+
+    @patch('yfinance.download')
+    def test_tier2_adversarial_nan_open_column(self, mock_yf_download):
+        """Test behavior when a ticker has valid Close price but Open is all NaN."""
+        columns = pd.MultiIndex.from_product(
+            [['Open', 'High', 'Low', 'Close', 'Volume'], ["RELIANCE.NS"]]
+        )
+        
+        df_nan_open = pd.DataFrame(index=self.mock_dates, columns=columns)
+        df_nan_open[('Close', "RELIANCE.NS")] = [100.0, 101.0, 102.0, 103.0, 104.0]
+        df_nan_open[('High', "RELIANCE.NS")] = [100.0, 101.0, 102.0, 103.0, 104.0]
+        df_nan_open[('Low', "RELIANCE.NS")] = [100.0, 101.0, 102.0, 103.0, 104.0]
+        df_nan_open[('Volume', "RELIANCE.NS")] = [100.0, 101.0, 102.0, 103.0, 104.0]
+        df_nan_open[('Open', "RELIANCE.NS")] = np.nan
+        
+        mock_yf_download.return_value = df_nan_open
+
+        with self.assertRaises(ValueError):
+            download_stock_data(["RELIANCE.NS"], "2026-01-01", "2026-01-05")
+
